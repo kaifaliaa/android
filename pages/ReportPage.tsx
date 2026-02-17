@@ -107,7 +107,11 @@ const ReportPage: React.FC = () => {
         const totalDebit = debitAmounts.reduce((sum, amount) => sum + amount, 0);
         const closingBalance = totalCredit - totalDebit;
 
-        return { customers, debitAmounts, totalCredit, totalDebit, closingBalance };
+        const maxCashCount = Math.max(0, ...customers.map(c => c.cash.length));
+        const maxUpiCount = Math.max(0, ...customers.map(c => c.upi.length));
+        const maxDebitCount = debitAmounts.length;
+
+        return { customers, debitAmounts, totalCredit, totalDebit, closingBalance, maxCashCount, maxUpiCount, maxDebitCount };
     }, [companyTransactions]);
 
     const formattedDate = (date: Date) => date.toLocaleString('en-IN', {
@@ -149,6 +153,10 @@ const ReportPage: React.FC = () => {
         minimumFractionDigits: 0,
         maximumFractionDigits: 0,
     });
+    
+    const numCashColumns = Math.max(reportData.maxCashCount, reportData.maxDebitCount);
+    const numUpiColumns = reportData.maxUpiCount;
+    const totalFooterCols = 1 + numCashColumns + numUpiColumns;
 
     return (
         <div className="bg-white p-2 sm:p-4 md:p-6 lg:p-8 print-container min-w-0">
@@ -168,27 +176,25 @@ const ReportPage: React.FC = () => {
                     <thead className="font-bold bg-gray-100">
                         <tr>
                             <th rowSpan={2} className="border border-black p-1 sm:p-2 text-xs sm:text-sm">Customer Name</th>
-                            <th colSpan={4} className="border border-black p-1 sm:p-2 text-xs sm:text-sm">Cash</th>
-                            <th colSpan={4} className="border border-black p-1 sm:p-2 text-xs sm:text-sm">UPI</th>
+                            {numCashColumns > 0 && <th colSpan={numCashColumns} className="border border-black p-1 sm:p-2 text-xs sm:text-sm">Cash</th>}
+                            {numUpiColumns > 0 && <th colSpan={numUpiColumns} className="border border-black p-1 sm:p-2 text-xs sm:text-sm">UPI</th>}
                             <th rowSpan={2} className="border border-black p-1 sm:p-2 text-xs sm:text-sm">Total Credit</th>
                         </tr>
                         <tr>
-                            <th className="border border-black p-1 sm:p-2 text-xs sm:text-sm">1st</th>
-                            <th className="border border-black p-1 sm:p-2 text-xs sm:text-sm">2nd</th>
-                            <th className="border border-black p-1 sm:p-2 text-xs sm:text-sm">3rd</th>
-                            <th className="border border-black p-1 sm:p-2 text-xs sm:text-sm">4th</th>
-                            <th className="border border-black p-1 sm:p-2 text-xs sm:text-sm">1st</th>
-                            <th className="border border-black p-1 sm:p-2 text-xs sm:text-sm">2nd</th>
-                            <th className="border border-black p-1 sm:p-2 text-xs sm_text-sm">3rd</th>
-                            <th className="border border-black p-1 sm:p-2 text-xs sm:text-sm">4th</th>
+                            {Array.from({ length: numCashColumns }, (_, i) => (
+                                <th key={`cash-header-${i}`} className="border border-black p-1 sm:p-2 text-xs sm:text-sm">{i + 1}</th>
+                            ))}
+                            {Array.from({ length: numUpiColumns }, (_, i) => (
+                                <th key={`upi-header-${i}`} className="border border-black p-1 sm:p-2 text-xs sm:text-sm">{i + 1}</th>
+                            ))}
                         </tr>
                     </thead>
                     <tbody>
                         {reportData.customers.map(customer => (
                             <tr key={customer.name}>
                                 <td className="border border-black p-1 sm:p-2 font-semibold text-xs sm:text-sm">{customer.name}</td>
-                                {[0, 1, 2, 3].map(i => <td key={`cash-${i}`} className="border border-black p-1 sm:p-2 text-center font-bold text-xs sm:text-sm">{customer.cash[i] ? currencyFormatter.format(customer.cash[i]) : ''}</td>)}
-                                {[0, 1, 2, 3].map(i => <td key={`upi-${i}`} className="border border-black p-1 sm:p-2 text-center font-bold text-xs sm:text-sm">{customer.upi[i] ? currencyFormatter.format(customer.upi[i]) : ''}</td>)}
+                                {Array.from({ length: numCashColumns }, (_, i) => <td key={`cash-${i}`} className="border border-black p-1 sm:p-2 text-center font-bold text-xs sm:text-sm">{customer.cash[i] ? currencyFormatter.format(customer.cash[i]) : ''}</td>)}
+                                {Array.from({ length: numUpiColumns }, (_, i) => <td key={`upi-${i}`} className="border border-black p-1 sm:p-2 text-center font-bold text-xs sm:text-sm">{customer.upi[i] ? currencyFormatter.format(customer.upi[i]) : ''}</td>)}
                                 <td className="border border-black p-1 sm:p-2 text-right font-bold text-xs sm:text-sm">{currencyFormatter.format(customer.total)}</td>
                             </tr>
                         ))}
@@ -196,26 +202,26 @@ const ReportPage: React.FC = () => {
                     <tfoot className="font-bold">
                         
                         <tr>
-                            <td colSpan={9} className="border-t-2 border-black p-1 sm:p-2 text-right text-xs sm:text-sm">Total Credit</td>
+                            <td colSpan={totalFooterCols} className="border-t-2 border-black p-1 sm:p-2 text-right text-xs sm:text-sm">Total Credit</td>
                             <td className="border-t-2 border-black border-l border-black p-1 sm:p-2 text-right bg-green-100 text-xs sm:text-sm">{currencyFormatter.format(reportData.totalCredit)}</td>
                         </tr>
 
                        
                         <tr>
                             <td className="border border-black p-1 sm:p-2 text-xs sm:text-sm">Entry</td>
-                            {[0, 1, 2, 3].map(i => (
+                            {Array.from({ length: numCashColumns }, (_, i) => (
                                 <td key={`debit-cash-${i}`} className="border border-black p-1 sm:p-2 text-right text-xs sm:text-sm">
                                     {reportData.debitAmounts[i] ? currencyFormatter.format(reportData.debitAmounts[i]) : ''}
                                 </td>
                             ))}
                             
-                            <td colSpan={4} className="border-y border-r border-black p-1 sm:p-2"></td>
+                            {numUpiColumns > 0 && <td colSpan={numUpiColumns} className="border-y border-r border-black p-1 sm:p-2"></td>}
                             <td className="border border-black p-1 sm:p-2 text-right bg-red-100 text-xs sm:text-sm">{currencyFormatter.format(reportData.totalDebit)}</td>
                         </tr>
 
                        
                         <tr>
-                            <td colSpan={9} className="p-1 sm:p-2 text-right text-xs sm:text-sm">Closing Balance</td>
+                            <td colSpan={totalFooterCols} className="p-1 sm:p-2 text-right text-xs sm:text-sm">Closing Balance</td>
                             <td className={`border border-black p-1 sm:p-2 text-right text-xs sm:text-sm ${
                                 reportData.closingBalance >= 0 
                                     ? 'bg-green-100 text-green-800' 
